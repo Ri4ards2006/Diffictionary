@@ -126,19 +126,19 @@ func TestPDEResidualAndBoundary(t *testing.T) {
 			uxx := second(func(d float64) float64 { return u(x+d, v) })
 			uvv := second(func(d float64) float64 { return u(x, v+d) })
 			uv := func(x, v float64) float64 { return (u(x, v+h) - u(x, v-h)) / (2 * h) }
-			fa, fb := float64(p.a), float64(p.b)
-			sa, sb := math.Sin(float64(p.na)*x), math.Sin(float64(p.nb)*x)
-			c := float64(p.speed)
+			// Compare with what the player is shown, not with the generator's inputs.
+			shown := func(src string) float64 { return expr.MustParse(src, "x").Eval(env(x)) }
+			k := float64(p.factor())
 
 			ok := near(u(0, v), 0, 1e-9) && near(u(math.Pi, v), 0, 1e-9)
 			switch kind {
 			case heat:
-				ok = ok && near(uv(x, v), c*uxx, 1e-3) && near(u(x, 0), fa*sa+fb*sb, 1e-9)
+				ok = ok && near(uv(x, v), k*uxx, 1e-3) && near(u(x, 0), shown(p.profile()), 1e-9)
 			case wave:
-				ok = ok && near(uvv, c*c*uxx, 1e-3) && near(u(x, 0), fa*sa, 1e-9) &&
-					near(uv(x, 0), fb*float64(p.nb)*c*sb, 1e-3)
+				ok = ok && near(uvv, k*uxx, 1e-3) && near(u(x, 0), shown(p.profile()), 1e-9) &&
+					near(uv(x, 0), shown(p.velocity()), 1e-3)
 			case laplace:
-				ok = ok && near(uvv, -uxx, 1e-3) && near(u(x, 0), 0, 1e-9) && near(u(x, 1), fa*sa+fb*sb, 1e-9)
+				ok = ok && near(uvv, -uxx, 1e-3) && near(u(x, 0), 0, 1e-9) && near(u(x, 1), shown(p.profile()), 1e-9)
 			}
 			if !ok {
 				t.Fatalf("%+v does not solve its problem", p)
@@ -153,6 +153,10 @@ func TestQuadraticAndAddition(t *testing.T) {
 		r := distinct(rngFor(seed), 2, -9, 9)
 		if got := c.solution.Eval(nil); got != float64(max(r[0], r[1])) {
 			t.Fatalf("roots %v, solution %v", r, got)
+		}
+		shown := expr.MustParse(withRoots(r[0], r[1]), "x")
+		if shown.Eval(env(float64(r[0]))) != 0 || shown.Eval(env(float64(r[1]))) != 0 {
+			t.Fatalf("roots %v do not solve %s", r, withRoots(r[0], r[1]))
 		}
 	}
 	c := Generate(Addition, "", rngFor(1))

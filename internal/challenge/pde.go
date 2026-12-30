@@ -33,6 +33,25 @@ func randomPDE(kind pdeKind, rng *rand.Rand) pde {
 	return pde{kind, between(rng, 1, 3), coef(rng, 5), coef(rng, 5), n[0], n[1]}
 }
 
+// factor is the coefficient in front of u_xx.
+func (p pde) factor() int {
+	if p.kind == wave {
+		return p.speed * p.speed
+	}
+	return p.speed
+}
+
+// profile is the prescribed u(x,0) for heat and wave, and u(x,1) for Laplace.
+func (p pde) profile() string {
+	if p.kind == wave {
+		return sum(term{p.a, sinx(p.na)})
+	}
+	return sum(term{p.a, sinx(p.na)}, term{p.b, sinx(p.nb)})
+}
+
+// velocity is the prescribed u_t(x,0) of the wave equation.
+func (p pde) velocity() string { return sum(term{p.b * p.nb * p.speed, sinx(p.nb)}) }
+
 func sinx(n int) string { return "sin(" + times(n, "x") + ")" }
 
 func (p pde) challenge() *Challenge {
@@ -42,7 +61,7 @@ func (p pde) challenge() *Challenge {
 		formula(at(mu, num(0), mt), eq, num(0)),
 		formula(at(mu, mpi, mt), eq, num(0)),
 	}
-	profile := ml(sum(term{p.a, sinx(p.na)}, term{p.b, sinx(p.nb)}), "x")
+	profile := ml(p.profile(), "x")
 
 	switch p.kind {
 	case heat:
@@ -55,7 +74,7 @@ func (p pde) challenge() *Challenge {
 		domain["t"] = expr.Range{Lo: 0, Hi: 1 / float64(p.speed*fastest*fastest)}
 		return p.build("Wärmeleitungsgleichung", second, domain,
 			[][]string{
-				{formula(sub(mu, mt), eq, scaled(p.speed), sub(mu, mx, mx))},
+				{formula(sub(mu, mt), eq, scaled(p.factor()), sub(mu, mx, mx))},
 				zero,
 				{formula(at(mu, mx, num(0)), eq, profile)},
 			},
@@ -65,11 +84,11 @@ func (p pde) challenge() *Challenge {
 		domain["t"] = expr.Range{Lo: 0, Hi: 1}
 		return p.build("Wellengleichung", second, domain,
 			[][]string{
-				{formula(sub(mu, mt, mt), eq, scaled(p.speed*p.speed), sub(mu, mx, mx))},
+				{formula(sub(mu, mt, mt), eq, scaled(p.factor()), sub(mu, mx, mx))},
 				zero,
 				{
-					formula(at(mu, mx, num(0)), eq, ml(times(p.a, sinx(p.na)), "x")),
-					formula(at(sub(mu, mt), mx, num(0)), eq, ml(times(p.b*p.nb*p.speed, sinx(p.nb)), "x")),
+					formula(at(mu, mx, num(0)), eq, profile),
+					formula(at(sub(mu, mt), mx, num(0)), eq, ml(p.velocity(), "x")),
 				},
 			},
 			sum(term{p.a, "cos(" + times(p.na*p.speed, "t") + ")" + sinx(p.na)},

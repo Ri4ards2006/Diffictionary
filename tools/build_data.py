@@ -114,12 +114,17 @@ def banality(zipf, concreteness):
 NOISE = re.compile(r"\{[^}]*\}|\[[^\]]*\]|\([^)]*\)|<[^>]*>")
 WORD = re.compile(r"[A-Za-zÄÖÜäöüßéèêàâçñ]+(?:[-'’][A-Za-zÄÖÜäöüßéèêàâçñ]+)*")
 PLACEHOLDER = re.compile(r"\b(etw|jdm|jdn|jds|jd|sb|sth|usw|etc)\b\.?")
+# "etw. übersetzen" and "to translate sth." are plain verbs; placeholders elsewhere
+# ("auf etw. achten") are not, so those terms are dropped.
+DE_OBJECT = re.compile(r"^((etw|jdm|jdn|jd)\.[/ ]*)+")
+EN_OBJECT = re.compile(r"( (sb|sth)\.(/(sb|sth)\.)?)+$")
 
 
 def clean(term, english):
-    if PLACEHOLDER.search(NOISE.sub(" ", term)):
+    term = " ".join(NOISE.sub(" ", term).split()).replace("’", "'")
+    term = (EN_OBJECT if english else DE_OBJECT).sub("", term).rstrip("!?. ")
+    if PLACEHOLDER.search(term):
         return None
-    term = " ".join(NOISE.sub(" ", term).split()).replace("’", "'").rstrip("!?. ")
     if english and term.startswith("to ") and len(term) > 4:
         term = term[3:]
     words = term.split(" ")

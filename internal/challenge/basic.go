@@ -26,12 +26,16 @@ func quadratic(rng *rand.Rand) *Challenge {
 	return &Challenge{
 		Name:      "Quadratische Gleichung",
 		Ask:       "Gesucht ist die größere der beiden Lösungen.",
-		Statement: [][]string{{formula(ml(sum(term{1, "x^2"}, term{-(p + q), "x"}, term{p * q, ""}), "x"), eq, num(0))}},
+		Statement: [][]string{{formula(ml(withRoots(p, q), "x"), eq, num(0))}},
 		Hint:      "-3",
 		symbol:    mx,
 		tol:       1e-6,
 		solution:  expr.MustParse(fmt.Sprint(max(p, q))),
 	}
+}
+
+func withRoots(p, q int) string {
+	return sum(term{1, "x^2"}, term{-(p + q), "x"}, term{p * q, ""})
 }
 
 func derivative(rng *rand.Rand) *Challenge { return productRule(rng).challenge() }
