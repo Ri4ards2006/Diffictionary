@@ -21,13 +21,28 @@ const (
 
 func formula(parts ...string) string { return "<math>" + strings.Join(parts, "") + "</math>" }
 
-func num(n int) string { return expr.MathML(expr.MustParse(fmt.Sprint(n))) }
+// equation renders lhs = src so that it can wrap between summands.
+func equation(lhs, src string, vars ...string) string {
+	return breakable(lhs, expr.Terms(expr.MustParse(src, vars...)))
+}
 
-func ml(src string, vars ...string) string { return expr.MathML(expr.MustParse(src, vars...)) }
+func breakable(lhs string, terms []string) string {
+	parts := []string{formula(lhs, `<mo form="infix">=</mo>`)}
+	for _, t := range terms {
+		parts = append(parts, formula(t))
+	}
+	return `<span class="eq">` + strings.Join(parts, " ") + "</span>"
+}
+
+func num(n int) string { return ml(fmt.Sprint(n)) }
+
+func ml(src string, vars ...string) string {
+	return "<mrow>" + expr.MathML(expr.MustParse(src, vars...)) + "</mrow>"
+}
 
 // at renders f(a,b).
 func at(f string, args ...string) string {
-	return f + "<mo>&#x2061;</mo><mrow><mo>(</mo>" + strings.Join(args, mcomma) + "<mo>)</mo></mrow>"
+	return f + `<mo>&#x2061;</mo><mrow><mo stretchy="false">(</mo>` + strings.Join(args, mcomma) + `<mo stretchy="false">)</mo></mrow>`
 }
 
 func sub(f string, vars ...string) string {
@@ -40,7 +55,8 @@ func prime(f string, n int) string {
 	case n == 0:
 		return f
 	case n <= 3:
-		return "<msup>" + f + "<mo>" + []string{"′", "″", "‴"}[n-1] + "</mo></msup>"
+		// Not a superscript: that would shrink the marks until ″ and ‴ look alike.
+		return "<mrow>" + f + `<mo lspace="0" rspace="0">` + []string{"′", "″", "‴"}[n-1] + "</mo></mrow>"
 	}
 	return "<msup>" + f + "<mrow><mo>(</mo>" + num(n) + "<mo>)</mo></mrow></msup>"
 }

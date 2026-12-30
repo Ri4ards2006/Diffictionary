@@ -60,7 +60,9 @@ type Round struct {
 	Ask          string         `json:"ask"`
 	Statement    [][]string     `json:"statement"`
 	Hint         string         `json:"hint"`
+	Vars         []string       `json:"vars"`
 	Correct      bool           `json:"correct"`
+	GaveUp       bool           `json:"gaveUp"`
 	Solution     string         `json:"solution,omitempty"`
 	Translations []string       `json:"translations,omitempty"`
 	Spin         *casino.Result `json:"spin,omitempty"`
@@ -115,7 +117,7 @@ func (g *Game) Start(ctx context.Context, player, text, from, to string) (Round,
 	r := &round{
 		Round: Round{
 			ID: rand.Text(), State: Open, Text: text, From: from, To: to, Banality: banality,
-			Tier: int(c.Tier), Name: c.Name, Ask: c.Ask, Statement: c.Statement, Hint: c.Hint,
+			Tier: int(c.Tier), Name: c.Name, Ask: c.Ask, Statement: c.Statement, Hint: c.Hint, Vars: c.Vars,
 		},
 		challenge: c, translations: translations, started: time.Now(),
 	}
@@ -222,6 +224,7 @@ func (g *Game) Answer(player, id, input string) (Round, error) {
 
 func (g *Game) GiveUp(player, id string) (Round, error) {
 	return g.step(player, id, Open, func(r *round) error {
+		r.GaveUp = true
 		r.State = Failed
 		return nil
 	})

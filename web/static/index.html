@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Calator</title>
+  <meta name="description" content="Der Übersetzer, der dich vorher rechnen lässt.">
+  <meta name="theme-color" content="#fcfcf9" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#1d2824" media="(prefers-color-scheme: dark)">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <link rel="preload" href="fonts/stix-two-text-400.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" type="module"></script>
+</head>
+<body>
+  <header>
+    <h1>Calator</h1>
+    <p class="tab" aria-live="polite">
+      <svg id="tally" height="22" aria-hidden="true"></svg>
+      <span>Deckel: <b id="debt">0 €</b></span>
+    </p>
+  </header>
+
+  <main>
+    <form id="ask" autocomplete="off">
+      <button type="button" id="swap" aria-label="Richtung tauschen, jetzt Englisch nach Deutsch">
+        <span id="from">EN</span><span aria-hidden="true">→</span><span id="to">DE</span>
+      </button>
+      <input id="word" name="word" type="text" maxlength="200" required aria-label="Wort zum Übersetzen"
+             placeholder="Englisches Wort" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go">
+      <button class="primary" id="go">Übersetzen</button>
+    </form>
+    <p id="ask-error" class="note" role="alert" hidden></p>
+
+    <section id="intro">
+      <p>Vor jeder Übersetzung kommt eine Matheaufgabe. Je banaler das Wort, desto härter die Aufgabe.</p>
+      <p>Zum Ausprobieren:</p>
+      <p class="row chips">
+        <button type="button" data-word="epistemology">epistemology</button>
+        <button type="button" data-word="screwdriver">screwdriver</button>
+        <button type="button" data-word="fire">fire</button>
+      </p>
+    </section>
+
+    <article id="sheet" hidden>
+      <div class="scale">
+        <h2 id="sheet-word" tabindex="-1"></h2>
+        <div class="ruler" role="img" id="ruler"><i id="marker"></i></div>
+        <p class="ends" aria-hidden="true"><span>abstrakt</span><span>banal</span></p>
+      </div>
+
+      <h3 id="name"></h3>
+      <p id="task"></p>
+      <div id="statement"></div>
+
+      <form id="answer-form" autocomplete="off">
+        <label for="answer">Deine Lösung</label>
+        <input id="answer" type="text" maxlength="400" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done"
+               aria-describedby="reading">
+        <div id="keys" role="group" aria-label="Zeichen einfügen"></div>
+        <p id="reading" class="note"></p>
+        <div class="row">
+          <button class="primary" id="submit">Abgeben</button>
+          <button type="button" id="give-up">Aufgeben</button>
+          <span class="note">Du hast einen Versuch.</span>
+        </div>
+      </form>
+
+      <div id="verdict" hidden>
+        <svg id="mark" viewBox="0 0 48 48" aria-hidden="true"><path pathLength="1"/></svg>
+        <p id="verdict-text" role="status" tabindex="-1"></p>
+        <div id="solution"></div>
+      </div>
+
+      <div id="toll" hidden>
+        <p>Die Übersetzung gibt es jetzt nur noch so:</p>
+        <div class="offers">
+          <div>
+            <button class="primary" id="pay">20 € zahlen</button>
+            <p class="note">Kommt auf den Deckel.</p>
+          </div>
+          <div>
+            <div class="row"><button class="red" data-bet="red">Rot</button><button class="black" data-bet="black">Schwarz</button></div>
+            <p class="note">Roulette: Treffer gratis, daneben 40 €.</p>
+          </div>
+        </div>
+        <p id="toll-error" class="note" role="alert" hidden></p>
+      </div>
+
+      <div id="wheel" hidden>
+        <svg viewBox="-110 -110 220 220" role="img" aria-label="Rouletterad"><g id="pockets"></g><path class="pointer" d="M0-92 l7-16 h-14z"/></svg>
+      </div>
+
+      <div id="result" hidden>
+        <p id="outcome" role="status"></p>
+        <p id="translation" lang="de" tabindex="-1"></p>
+        <p id="others" class="note"></p>
+        <button class="primary" id="again">Nächstes Wort</button>
+      </div>
+    </article>
+  </main>
+</body>
+</html>

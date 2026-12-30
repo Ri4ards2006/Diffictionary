@@ -177,8 +177,8 @@ def main():
             for a, de in enumerate(de_terms):
                 for b, en in enumerate(en_terms):
                     weight = 1 / ((1 + a) * (1 + b)) * (1 if i == 0 else .4)
-                    pairs["en"][en.lower()][de] += weight * (1 + max(0, zipf_of(de, zipf["de"])))
-                    pairs["de"][de.lower()][en] += weight * (1 + max(0, zipf_of(en, zipf["en"])))
+                    pairs["en"][en.lower()][de] += weight * 2 ** max(0, zipf_of(de, zipf["de"]))
+                    pairs["de"][de.lower()][en] += weight * 2 ** max(0, zipf_of(en, zipf["en"]))
                 if i and " " not in de:  # Häuser -> Haus, so plurals are not a loophole
                     for h in head:
                         n = max(3, math.ceil(len(h) * .7))

@@ -3,6 +3,7 @@ package challenge
 import (
 	"fmt"
 	"math/rand/v2"
+	"strings"
 
 	"calator/internal/expr"
 )
@@ -128,22 +129,19 @@ func (o ode) solution() string {
 
 func (o ode) challenge() *Challenge {
 	order := len(o.coeffs) - 1
-	lhs := prime(my, order)
+	lhs := []string{formula(prime(my, order))}
 	for k := order - 1; k >= 0; k-- {
 		c := o.coeffs[k]
 		if c == 0 {
 			continue
 		}
-		op := "<mo>+</mo>"
+		sign := "+"
 		if c < 0 {
-			op = "<mo>-</mo>"
+			sign = "−"
 		}
-		lhs += op
-		if abs(c) != 1 {
-			lhs += num(abs(c)) + "<mo>&#x2062;</mo>"
-		}
-		lhs += prime(my, k)
+		lhs = append(lhs, formula(`<mo form="infix">`+sign+"</mo>", scaled(abs(c)), prime(my, k)))
 	}
+	lhs = append(lhs, formula(`<mo form="infix">=</mo>`, num(0)))
 	conditions := make([]string, order)
 	for k, v := range o.initial {
 		conditions[k] = formula(at(prime(my, k), num(0)), eq, num(v))
@@ -151,10 +149,10 @@ func (o ode) challenge() *Challenge {
 	return &Challenge{
 		Name:      fmt.Sprintf("Lineare DGL %d. Ordnung", order),
 		Ask:       "Löse das Anfangswertproblem.",
-		Statement: [][]string{{formula(lhs, eq, num(0))}, conditions},
+		Statement: [][]string{{`<span class="eq">` + strings.Join(lhs, " ") + "</span>"}, conditions},
 		Hint:      "2e^(-3x) + x e^x - cos(2x)",
 		symbol:    at(my, mx),
-		vars:      []string{"x"},
+		Vars:      []string{"x"},
 		domain:    map[string]expr.Range{"x": {Lo: -1, Hi: 1}},
 		tol:       1e-6,
 		solution:  expr.MustParse(o.solution(), "x"),

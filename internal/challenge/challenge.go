@@ -47,8 +47,9 @@ type Challenge struct {
 	Statement [][]string // rows of MathML formulas; a row may wrap between formulas
 	Hint      string     // example of the expected input syntax
 
+	Vars []string // variables the answer may use
+
 	symbol   string // MathML for the left side of the answer, e.g. u(x,t)
-	vars     []string
 	domain   map[string]expr.Range
 	tol      float64
 	solution expr.Expr
@@ -101,7 +102,7 @@ var themes = func() map[string]pdeKind {
 }()
 
 func (c *Challenge) parse(input string) (expr.Expr, error) {
-	return expr.Parse(expr.AfterEquals(input), c.vars...)
+	return expr.Parse(expr.AfterEquals(input), c.Vars...)
 }
 
 // Check reports whether input equals the solution. An error means the input could
@@ -127,5 +128,5 @@ func (c *Challenge) Preview(input string) (string, error) {
 func (c *Challenge) Solution() string { return c.answer(c.solution) }
 
 func (c *Challenge) answer(e expr.Expr) string {
-	return formula(c.symbol, "<mo>=</mo>", expr.MathML(e))
+	return breakable(c.symbol, expr.Terms(e))
 }

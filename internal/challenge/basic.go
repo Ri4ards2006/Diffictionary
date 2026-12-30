@@ -75,10 +75,10 @@ func (p product) challenge() *Challenge {
 	return &Challenge{
 		Name:      "Ableitung",
 		Ask:       "Bestimme die erste Ableitung.",
-		Statement: [][]string{{formula(at(f, mx), eq, ml(p.f(), "x"))}},
+		Statement: [][]string{{equation(at(f, mx), p.f(), "x")}},
 		Hint:      "2x cos(3x) - 5e^(2x)",
 		symbol:    at(prime(f, 1), mx),
-		vars:      []string{"x"},
+		Vars:      []string{"x"},
 		domain:    map[string]expr.Range{"x": {Lo: -1, Hi: 1}},
 		tol:       1e-6,
 		solution:  expr.MustParse(df, "x"),

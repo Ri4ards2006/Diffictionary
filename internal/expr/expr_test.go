@@ -3,6 +3,7 @@ package expr
 import (
 	"math"
 	"math/rand/v2"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -80,23 +81,35 @@ func TestParseErrors(t *testing.T) {
 
 func TestMathML(t *testing.T) {
 	cases := map[string]string{
-		"3e^(-4x)": "<mn>3</mn><mo>&#x2062;</mo><msup><mi>e</mi><mrow><mo>-</mo><mn>4</mn><mo>&#x2062;</mo><mi>x</mi></mrow></msup>",
+		"3e^(-4x)": "<mn>3</mn><mo>&#x2062;</mo><msup><mi>e</mi><mrow><mo>−</mo><mn>4</mn><mo>&#x2062;</mo><mi>x</mi></mrow></msup>",
 		"exp(x)":   "<msup><mi>e</mi><mrow><mi>x</mi></mrow></msup>",
 		"2*3":      "<mn>2</mn><mo>·</mo><mn>3</mn>",
 		"x/2":      "<mfrac><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></mfrac>",
-		"sin(x)^2": "<msup><mi>sin</mi><mrow><mn>2</mn></mrow></msup><mo>&#x2061;</mo><mrow><mo>(</mo><mi>x</mi><mo>)</mo></mrow>",
-		"1-(x-1)":  "<mn>1</mn><mo>-</mo><mrow><mo>(</mo><mi>x</mi><mo>-</mo><mn>1</mn><mo>)</mo></mrow>",
-		"(x+1)^2":  "<msup><mrow><mo>(</mo><mi>x</mi><mo>+</mo><mn>1</mn><mo>)</mo></mrow><mrow><mn>2</mn></mrow></msup>",
+		"sin(x)^2": "<msup><mi>sin</mi><mrow><mn>2</mn></mrow></msup><mo>&#x2061;</mo><mrow><mo stretchy=\"false\">(</mo><mi>x</mi><mo stretchy=\"false\">)</mo></mrow>",
+		"1-(x-1)":  "<mn>1</mn><mo>−</mo><mrow><mo stretchy=\"false\">(</mo><mi>x</mi><mo>−</mo><mn>1</mn><mo stretchy=\"false\">)</mo></mrow>",
+		"(x+1)^2":  "<msup><mrow><mo stretchy=\"false\">(</mo><mi>x</mi><mo>+</mo><mn>1</mn><mo stretchy=\"false\">)</mo></mrow><mrow><mn>2</mn></mrow></msup>",
 		"sqrt(x)":  "<msqrt><mi>x</mi></msqrt>",
 		"0,5x":     "<mn>0,5</mn><mo>&#x2062;</mo><mi>x</mi>",
 		"3*(1/2)":  "<mn>3</mn><mo>·</mo><mfrac><mrow><mn>1</mn></mrow><mrow><mn>2</mn></mrow></mfrac>",
 		"pi":       "<mi>π</mi>",
-		"2(-x)":    "<mn>2</mn><mo>&#x2062;</mo><mrow><mo>(</mo><mo>-</mo><mi>x</mi><mo>)</mo></mrow>",
+		"2(-x)":    "<mn>2</mn><mo>&#x2062;</mo><mrow><mo stretchy=\"false\">(</mo><mo>−</mo><mi>x</mi><mo stretchy=\"false\">)</mo></mrow>",
 	}
 	for src, want := range cases {
 		if got := MathML(MustParse(src, "x")); got != want {
 			t.Errorf("%q:\n got %s\nwant %s", src, got, want)
 		}
+	}
+}
+
+func TestTerms(t *testing.T) {
+	got := Terms(MustParse("-x + 2 - (x+1)", "x"))
+	want := []string{
+		"<mrow><mo>−</mo><mi>x</mi></mrow>",
+		`<mo form="infix">+</mo><mn>2</mn>`,
+		`<mo form="infix">−</mo><mrow><mo stretchy="false">(</mo><mi>x</mi><mo>+</mo><mn>1</mn><mo stretchy="false">)</mo></mrow>`,
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("got  %q\nwant %q", got, want)
 	}
 }
 

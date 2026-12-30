@@ -61,7 +61,6 @@ func (p pde) challenge() *Challenge {
 		formula(at(mu, num(0), mt), eq, num(0)),
 		formula(at(mu, mpi, mt), eq, num(0)),
 	}
-	profile := ml(p.profile(), "x")
 
 	switch p.kind {
 	case heat:
@@ -76,7 +75,7 @@ func (p pde) challenge() *Challenge {
 			[][]string{
 				{formula(sub(mu, mt), eq, scaled(p.factor()), sub(mu, mx, mx))},
 				zero,
-				{formula(at(mu, mx, num(0)), eq, profile)},
+				{equation(at(mu, mx, num(0)), p.profile(), "x")},
 			},
 			sum(term{p.a, decay(p.na)}, term{p.b, decay(p.nb)}))
 
@@ -87,8 +86,8 @@ func (p pde) challenge() *Challenge {
 				{formula(sub(mu, mt, mt), eq, scaled(p.factor()), sub(mu, mx, mx))},
 				zero,
 				{
-					formula(at(mu, mx, num(0)), eq, profile),
-					formula(at(sub(mu, mt), mx, num(0)), eq, ml(p.velocity(), "x")),
+					equation(at(mu, mx, num(0)), p.profile(), "x"),
+					equation(at(sub(mu, mt), mx, num(0)), p.velocity(), "x"),
 				},
 			},
 			sum(term{p.a, "cos(" + times(p.na*p.speed, "t") + ")" + sinx(p.na)},
@@ -107,24 +106,26 @@ func (p pde) challenge() *Challenge {
 					formula(at(mu, mpi, my), eq, num(0)),
 					formula(at(mu, mx, num(0)), eq, num(0)),
 				},
-				{formula(at(mu, mx, num(1)), eq, profile)},
+				{equation(at(mu, mx, num(1)), p.profile(), "x")},
 			},
 			sum(term{p.a, rise(p.na)}, term{p.b, rise(p.nb)}))
 	}
 }
 
 func (p pde) build(name, second string, domain map[string]expr.Range, statement [][]string, solution string) *Challenge {
+	ask := "Löse das Randwertproblem für 0 < x < π und t > 0."
 	hint := "2e^(-3t)sin(x) + cos(t)sin(2x)"
 	if p.kind == laplace {
+		ask = "Löse das Randwertproblem für 0 < x < π und 0 < y < 1."
 		hint = "2sinh(3y)/sinh(3)*sin(3x)"
 	}
 	return &Challenge{
 		Name:      name,
-		Ask:       "Löse das Randwertproblem für 0 < x < π.",
+		Ask:       ask,
 		Statement: statement,
 		Hint:      hint,
 		symbol:    at(mu, mx, "<mi>"+second+"</mi>"),
-		vars:      []string{"x", second},
+		Vars:      []string{"x", second},
 		domain:    domain,
 		tol:       1e-6,
 		solution:  expr.MustParse(solution, "x", second),

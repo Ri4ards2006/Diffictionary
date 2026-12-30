@@ -128,7 +128,7 @@ func MathML(e Expr) string {
 		}
 		return "<mi>e</mi>"
 	case Neg:
-		return "<mo>-</mo>" + bracket(e.X, precProduct)
+		return "<mo>−</mo>" + bracket(e.X, precProduct)
 	case Call:
 		switch e.Fn {
 		case "sqrt":
@@ -148,7 +148,7 @@ func binary(e Bin) string {
 	case '+':
 		return MathML(e.L) + "<mo>+</mo>" + bracketNeg(e.R, precSum)
 	case '-':
-		return MathML(e.L) + "<mo>-</mo>" + bracket(e.R, precProduct)
+		return MathML(e.L) + "<mo>−</mo>" + bracket(e.R, precProduct)
 	case '*':
 		op := "<mo>&#x2062;</mo>" // invisible times
 		if startsWithNumber(e.R) {
@@ -172,7 +172,27 @@ func apply(arg Expr) string {
 	return "<mo>&#x2061;</mo>" + parens(MathML(arg))
 }
 
-func parens(s string) string { return "<mrow><mo>(</mo>" + s + "<mo>)</mo></mrow>" }
+func parens(s string) string {
+	stretch := ` stretchy="false"` // tighter; only fractions need tall brackets
+	if strings.Contains(s, "<mfrac>") {
+		stretch = ""
+	}
+	return "<mrow><mo" + stretch + ">(</mo>" + s + "<mo" + stretch + ">)</mo></mrow>"
+}
+
+// Terms renders e as one fragment per top-level summand, each with its sign, so
+// that a long formula can wrap on a narrow screen.
+func Terms(e Expr) []string {
+	b, ok := e.(Bin)
+	if !ok || b.Op != '+' && b.Op != '-' {
+		return []string{"<mrow>" + MathML(e) + "</mrow>"}
+	}
+	sign, right := "+", bracketNeg(b.R, precSum)
+	if b.Op == '-' {
+		sign, right = "−", bracket(b.R, precProduct)
+	}
+	return append(Terms(b.L), `<mo form="infix">`+sign+"</mo>"+right)
+}
 
 func bracket(e Expr, min int) string {
 	if prec(e) < min {

@@ -3,6 +3,7 @@ package game
 import (
 	"context"
 	"errors"
+	"regexp"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -55,7 +56,7 @@ func TestSolvingIsFree(t *testing.T) {
 	g := newGame(t, nil)
 	r := start(t, g, "p", "epistemology")
 	// "7 + 5" is accepted as its own answer, which spares the test from adding.
-	sum := strings.NewReplacer("<math>", "", "</math>", "", "<mn>", "", "</mn>", "", "<mo>", "", "</mo>", "").Replace(r.Statement[0][0])
+	sum := regexp.MustCompile(`<[^>]*>`).ReplaceAllString(r.Statement[0][0], "")
 	r, err := g.Answer("p", r.ID, sum)
 	if err != nil || r.State != Done || !r.Correct || r.Translations[0] != "Erkenntnistheorie" || r.Debt != 0 {
 		t.Fatalf("%+v, %v", r, err)
