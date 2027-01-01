@@ -11,14 +11,21 @@ let from = "en", to = "de";
 let round = null;
 let turns = 0;
 
+// Without a server (GitHub Pages) the same API runs as WebAssembly in this page.
+const engine = document.documentElement.dataset.engine === "wasm" ? import("./engine.js") : null;
+
+async function send(method, path, body) {
+  if (engine) return (await engine).send(method, path, body);
+  return fetch(path, { method, body, headers: body && { "Content-Type": "application/json" } });
+}
+
 async function api(path, body) {
   let res;
   try {
-    res = await fetch("api/" + path, body === undefined ? {} : {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
-    });
+    res = await (body === undefined ? send("GET", "api/" + path) : send("POST", "api/" + path, JSON.stringify(body)));
   } catch {
-    throw { error: "Keine Verbindung zum Server. Prüf dein Netz und versuch es noch einmal." };
+    throw { error: engine ? "Das Wörterbuch konnte nicht geladen werden. Lade die Seite neu."
+      : "Keine Verbindung zum Server. Prüf dein Netz und versuch es noch einmal." };
   }
   const data = await res.json().catch(() => ({ error: "Der Server hat etwas Unlesbares geantwortet." }));
   if (!res.ok) throw data;
@@ -246,6 +253,10 @@ async function spinTo(n) {
 
 drawWheel();
 showDebt(0);
+if (engine) {
+  $("loading").hidden = false;
+  engine.then((e) => e.ready).finally(() => { $("loading").hidden = true; }).catch(() => {}); // api reports it
+}
 api("me").then((me) => {
   showDebt(me.debt);
   if (me.round) {

@@ -43,7 +43,9 @@ body {
   color: var(--ink);
   font: 400 1.125rem/1.5 "STIX Two Text", "Times New Roman", serif;
 }
-header, main { max-width: 46rem; margin-inline: auto; }
+header, main, footer { max-width: 46rem; margin-inline: auto; }
+footer { margin-top: 40px; }
+footer a { color: inherit; text-underline-offset: 3px; }
 header { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 22px; }
 h1, h2, h3, p { margin: 0; text-wrap: pretty; }
 h1 { font-size: 1.5rem; font-weight: 600; }

@@ -1,0 +1,40 @@
+# Several instances behind one address:
+#   docker compose up --build --scale app=5
+#   DOMAIN=example.com docker compose up --build -d     # with automatic HTTPS
+services:
+  app:
+    build: .
+    environment:
+      DIFFICTIONARY_STORE: redis://redis:6379/0
+      DEEPL_API_KEY: ${DEEPL_API_KEY:-}
+    deploy:
+      replicas: 3
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  redis:
+    image: redis:8-alpine
+    command: redis-server --appendonly yes
+    volumes: [redis:/data]
+    healthcheck:
+      test: redis-cli ping
+      interval: 2s
+      retries: 15
+    restart: unless-stopped
+
+  proxy:
+    image: caddy:2-alpine
+    environment:
+      DOMAIN: ${DOMAIN:-:80}
+    ports: ['80:80', '443:443']
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy:/data
+    depends_on: [app]
+    restart: unless-stopped
+
+volumes:
+  redis:
+  caddy:
