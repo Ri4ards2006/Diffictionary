@@ -3,6 +3,7 @@ package store
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"errors"
 	"net"
 	"os"
@@ -111,10 +112,11 @@ func roundTrip(t *testing.T, s Store) {
 
 func concurrentUpdates(t *testing.T, s Store) {
 	const n = 40
+	key := rand.Text() // REDIS_URL may point to a server that has seen this test before
 	var wg sync.WaitGroup
 	for range n {
 		wg.Go(func() {
-			err := s.Update(context.Background(), "counter", func(old []byte) ([]byte, time.Duration, error) {
+			err := s.Update(context.Background(), key, func(old []byte) ([]byte, time.Duration, error) {
 				i, _ := strconv.Atoi(string(old))
 				return []byte(strconv.Itoa(i + 1)), time.Hour, nil
 			})
@@ -124,7 +126,7 @@ func concurrentUpdates(t *testing.T, s Store) {
 		})
 	}
 	wg.Wait()
-	if got, _ := s.Get(context.Background(), "counter"); string(got) != strconv.Itoa(n) {
+	if got, _ := s.Get(context.Background(), key); string(got) != strconv.Itoa(n) {
 		t.Errorf("%d updates counted to %s", n, got)
 	}
 }
