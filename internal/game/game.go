@@ -3,22 +3,27 @@
 package game
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
+	"encoding/json"
+	"fmt"
 	"log"
 	mrand "math/rand/v2"
 	"strings"
-	"sync"
 	"time"
 
-	"calator/internal/casino"
-	"calator/internal/challenge"
-	"calator/internal/lexicon"
+	"github.com/Ri4ards2006/diffictionary/internal/casino"
+	"github.com/Ri4ards2006/diffictionary/internal/challenge"
+	"github.com/Ri4ards2006/diffictionary/internal/lexicon"
 )
 
 const (
 	maxText  = 200
 	roundTTL = 24 * time.Hour
+	// DebtTTL is how long a player is remembered after the last move. Browsers cap
+	// cookies at 400 days, so nobody could come back for an older debt anyway.
+	DebtTTL = 400 * 24 * time.Hour
 )
 
 type State string
@@ -46,6 +51,19 @@ type Translator interface {
 	Translate(ctx context.Context, text, from, to string) (string, error)
 }
 
+// UpdateFunc turns the old record, nil if there is none, into the new one and says
+// how long to keep it. It may run several times; only the last run counts.
+type UpdateFunc = func(old []byte) (data []byte, ttl time.Duration, err error)
+
+// Store keeps one record per player. Update must be atomic: of two updates at the
+// same time, one has to see what the other one wrote. An error from f leaves the
+// record alone and comes back unchanged.
+type Store interface {
+	Get(ctx context.Context, player string) ([]byte, error)
+	Update(ctx context.Context, player string, f UpdateFunc) error
+	Ping(ctx context.Context) error
+}
+
 // Round is everything the player may see. Solution and Translations stay empty
 // until the state allows them; see view.
 type Round struct {
@@ -69,25 +87,36 @@ type Round struct {
 	Debt         int            `json:"debt"`
 }
 
-type round struct {
-	Round
-	challenge    *challenge.Challenge
-	translations []string
-	started      time.Time
+// record is what the store keeps per player. Round and debt share it, so paying is
+// a single atomic write.
+type record struct {
+	Debt  int
+	Round *round
 }
 
+type round struct {
+	ID              string
+	State           State
+	Text, From, To  string
+	Banality        int
+	Challenge       *challenge.Challenge
+	Translations    []string
+	Correct, GaveUp bool
+	Spin            *casino.Result
+	Started         time.Time
+}
+
+// Game holds no player state of its own, so instances that share a store are
+// interchangeable.
 type Game struct {
 	lex    *lexicon.Lexicon
 	online Translator // nil without an API key
-	ledger *casino.Ledger
+	store  Store
 	spin   func() int
-
-	mu     sync.Mutex
-	rounds map[string]*round // one per player
 }
 
-func New(lex *lexicon.Lexicon, online Translator, ledger *casino.Ledger) *Game {
-	return &Game{lex: lex, online: online, ledger: ledger, rounds: map[string]*round{},
+func New(lex *lexicon.Lexicon, online Translator, store Store) *Game {
+	return &Game{lex: lex, online: online, store: store,
 		spin: func() int { return mrand.IntN(casino.Pockets) }}
 }
 
@@ -113,23 +142,15 @@ func (g *Game) Start(ctx context.Context, player, text, from, to string) (Round,
 		return Round{}, err
 	}
 	banality := g.lex.Banality(from, text)
-	c := challenge.Generate(challenge.TierFor(banality), key, newRNG())
 	r := &round{
-		Round: Round{
-			ID: rand.Text(), State: Open, Text: text, From: from, To: to, Banality: banality,
-			Tier: int(c.Tier), Name: c.Name, Ask: c.Ask, Statement: c.Statement, Hint: c.Hint, Vars: c.Vars,
-		},
-		challenge: c, translations: translations, started: time.Now(),
+		ID: rand.Text(), State: Open, Text: text, From: from, To: to, Banality: banality,
+		Challenge:    challenge.Generate(challenge.TierFor(banality), key, newRNG()),
+		Translations: translations, Started: time.Now(),
 	}
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	for p, old := range g.rounds {
-		if time.Since(old.started) > roundTTL {
-			delete(g.rounds, p)
-		}
-	}
-	g.rounds[player] = r
-	return g.view(player, r), nil
+	return g.update(ctx, player, func(rec *record) error {
+		rec.Round = r
+		return nil
+	})
 }
 
 func (g *Game) translate(ctx context.Context, text, from, to string) (translations []string, key string, err error) {
@@ -150,109 +171,175 @@ func (g *Game) translate(ctx context.Context, text, from, to string) (translatio
 	return nil, "", &UserError{Msg: "Dieses Wort kenne ich nicht.", Suggestions: g.lex.Suggest(from, text)}
 }
 
-// view copies the round and adds what the current state allows the player to see.
-func (g *Game) view(player string, r *round) Round {
-	v := r.Round
-	v.Debt = g.ledger.Debt(player)
+// encode leaves < and > alone. Escaped, the MathML would triple the record.
+func (rec record) encode() ([]byte, error) {
+	var b bytes.Buffer
+	enc := json.NewEncoder(&b)
+	enc.SetEscapeHTML(false)
+	err := enc.Encode(rec)
+	return b.Bytes(), err
+}
+
+func decode(data []byte) (record, error) {
+	var rec record
+	if data == nil {
+		return rec, nil
+	}
+	if err := json.Unmarshal(data, &rec); err != nil {
+		return rec, fmt.Errorf("game: stored record: %w", err)
+	}
+	if rec.Round != nil && time.Since(rec.Round.Started) > roundTTL {
+		rec.Round = nil
+	}
+	return rec, nil
+}
+
+// update changes the player's record and returns the round as the player may see it.
+func (g *Game) update(ctx context.Context, player string, f func(*record) error) (Round, error) {
+	var rec record
+	err := g.store.Update(ctx, player, func(old []byte) ([]byte, time.Duration, error) {
+		var err error
+		if rec, err = decode(old); err != nil {
+			return nil, 0, err
+		}
+		if err := f(&rec); err != nil {
+			return nil, 0, err
+		}
+		ttl := roundTTL
+		if rec.Debt > 0 {
+			ttl = DebtTTL
+		}
+		data, err := rec.encode()
+		return data, ttl, err
+	})
+	if err != nil {
+		return Round{}, err
+	}
+	return rec.view(), nil
+}
+
+// view is the one place that decides what the player gets to see.
+func (rec record) view() Round {
+	r, c := rec.Round, rec.Round.Challenge
+	v := Round{
+		ID: r.ID, State: r.State, Text: r.Text, From: r.From, To: r.To, Banality: r.Banality,
+		Tier: int(c.Tier), Name: c.Name, Ask: c.Ask, Statement: c.Statement, Hint: c.Hint, Vars: c.Vars,
+		Correct: r.Correct, GaveUp: r.GaveUp, Spin: r.Spin, Debt: rec.Debt,
+	}
 	if r.State != Open {
-		v.Solution = r.challenge.Solution()
+		v.Solution = c.Solution()
 	}
 	if r.State == Done {
-		v.Translations = r.translations
+		v.Translations = r.Translations
 	}
 	return v
 }
 
-// Current returns the player's round, so that a reload does not lose the problem.
-func (g *Game) Current(player string) (Round, bool) {
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	r, ok := g.rounds[player]
-	if !ok {
-		return Round{}, false
+// Current returns the debt and, if there is one, the running round, so that a
+// reload does not lose the problem.
+func (g *Game) Current(ctx context.Context, player string) (debt int, r *Round, err error) {
+	rec, err := g.load(ctx, player)
+	if err != nil {
+		return 0, nil, err
 	}
-	return g.view(player, r), true
+	if rec.Round != nil {
+		v := rec.view()
+		r = &v
+	}
+	return rec.Debt, r, nil
 }
 
-func (g *Game) Debt(player string) int { return g.ledger.Debt(player) }
-
-// step runs f on the player's round under the lock, if it is in the wanted state.
-func (g *Game) step(player, id string, want State, f func(*round) error) (Round, error) {
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	r, ok := g.rounds[player]
-	if !ok || r.ID != id {
-		return Round{}, errNoRound
+func (g *Game) load(ctx context.Context, player string) (record, error) {
+	data, err := g.store.Get(ctx, player)
+	if err != nil {
+		return record{}, err
 	}
-	if r.State != want {
-		return Round{}, errState
-	}
-	if err := f(r); err != nil {
-		return Round{}, err
-	}
-	return g.view(player, r), nil
+	return decode(data)
 }
 
-// Preview shows how an answer will be read, without using up the attempt.
-func (g *Game) Preview(player, id, input string) (string, error) {
-	var out string
-	_, err := g.step(player, id, Open, func(r *round) error {
-		var err error
-		if out, err = r.challenge.Preview(input); err != nil {
-			return &UserError{Msg: err.Error()}
+// Ready reports whether rounds can be stored.
+func (g *Game) Ready(ctx context.Context) error { return g.store.Ping(ctx) }
+
+func (rec record) expect(id string, want State) error {
+	if rec.Round == nil || rec.Round.ID != id {
+		return errNoRound
+	}
+	if rec.Round.State != want {
+		return errState
+	}
+	return nil
+}
+
+// step runs f on the player's round if it is in the wanted state.
+func (g *Game) step(ctx context.Context, player, id string, want State, f func(*record) error) (Round, error) {
+	return g.update(ctx, player, func(rec *record) error {
+		if err := rec.expect(id, want); err != nil {
+			return err
 		}
-		return nil
+		return f(rec)
 	})
-	return out, err
+}
+
+// Preview shows how an answer will be read, without using up the attempt. It runs
+// on every keystroke and therefore only reads.
+func (g *Game) Preview(ctx context.Context, player, id, input string) (string, error) {
+	rec, err := g.load(ctx, player)
+	if err != nil {
+		return "", err
+	}
+	if err := rec.expect(id, Open); err != nil {
+		return "", err
+	}
+	out, err := rec.Round.Challenge.Preview(input)
+	if err != nil {
+		return "", &UserError{Msg: err.Error()}
+	}
+	return out, nil
 }
 
 // Answer is the one attempt. Input that cannot be read does not count.
-func (g *Game) Answer(player, id, input string) (Round, error) {
-	return g.step(player, id, Open, func(r *round) error {
-		ok, err := r.challenge.Check(input, newRNG())
+func (g *Game) Answer(ctx context.Context, player, id, input string) (Round, error) {
+	return g.step(ctx, player, id, Open, func(rec *record) error {
+		ok, err := rec.Round.Challenge.Check(input, newRNG())
 		if err != nil {
 			return &UserError{Msg: err.Error()}
 		}
-		r.Correct = ok
-		r.State = Failed
+		rec.Round.Correct = ok
+		rec.Round.State = Failed
 		if ok {
-			r.State = Done
+			rec.Round.State = Done
 		}
 		return nil
 	})
 }
 
-func (g *Game) GiveUp(player, id string) (Round, error) {
-	return g.step(player, id, Open, func(r *round) error {
-		r.GaveUp = true
-		r.State = Failed
+func (g *Game) GiveUp(ctx context.Context, player, id string) (Round, error) {
+	return g.step(ctx, player, id, Open, func(rec *record) error {
+		rec.Round.GaveUp = true
+		rec.Round.State = Failed
 		return nil
 	})
 }
 
-func (g *Game) Pay(player, id string) (Round, error) {
-	return g.step(player, id, Failed, func(r *round) error {
-		if _, err := g.ledger.Add(player, casino.Fee); err != nil {
-			return err
-		}
-		r.State = Done
+func (g *Game) Pay(ctx context.Context, player, id string) (Round, error) {
+	return g.step(ctx, player, id, Failed, func(rec *record) error {
+		rec.Debt += casino.Fee
+		rec.Round.State = Done
 		return nil
 	})
 }
 
-func (g *Game) Roulette(player, id string, bet casino.Color) (Round, error) {
+func (g *Game) Roulette(ctx context.Context, player, id string, bet casino.Color) (Round, error) {
 	if bet != casino.Red && bet != casino.Black {
 		return Round{}, &UserError{Msg: "Setz auf Rot oder Schwarz."}
 	}
-	return g.step(player, id, Failed, func(r *round) error {
+	return g.step(ctx, player, id, Failed, func(rec *record) error {
 		res := casino.Spin(bet, g.spin())
 		if !res.Won {
-			if _, err := g.ledger.Add(player, casino.Loss); err != nil {
-				return err
-			}
+			rec.Debt += casino.Loss
 		}
-		r.Spin = &res
-		r.State = Done
+		rec.Round.Spin = &res
+		rec.Round.State = Done
 		return nil
 	})
 }

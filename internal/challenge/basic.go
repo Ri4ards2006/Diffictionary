@@ -3,8 +3,9 @@ package challenge
 import (
 	"fmt"
 	"math/rand/v2"
+	"strconv"
 
-	"calator/internal/expr"
+	"github.com/Ri4ards2006/diffictionary/internal/expr"
 )
 
 func addition(rng *rand.Rand) *Challenge {
@@ -14,9 +15,9 @@ func addition(rng *rand.Rand) *Challenge {
 		Ask:       "Berechne die Summe.",
 		Statement: [][]string{{formula(num(a), "<mo>+</mo>", num(b))}},
 		Hint:      "42",
-		symbol:    num(a) + "<mo>+</mo>" + num(b),
-		tol:       1e-9,
-		solution:  expr.Num(a + b),
+		Symbol:    num(a) + "<mo>+</mo>" + num(b),
+		Tol:       1e-9,
+		Answer:    strconv.Itoa(a + b),
 	}
 }
 
@@ -28,9 +29,9 @@ func quadratic(rng *rand.Rand) *Challenge {
 		Ask:       "Gesucht ist die größere der beiden Lösungen.",
 		Statement: [][]string{{formula(ml(withRoots(p, q), "x"), eq, num(0))}},
 		Hint:      "-3",
-		symbol:    mx,
-		tol:       1e-6,
-		solution:  expr.MustParse(fmt.Sprint(max(p, q))),
+		Symbol:    mx,
+		Tol:       1e-6,
+		Answer:    strconv.Itoa(max(p, q)),
 	}
 }
 
@@ -77,11 +78,11 @@ func (p product) challenge() *Challenge {
 		Ask:       "Bestimme die erste Ableitung.",
 		Statement: [][]string{{equation(at(f, mx), p.f(), "x")}},
 		Hint:      "2x cos(3x) - 5e^(2x)",
-		symbol:    at(prime(f, 1), mx),
+		Symbol:    at(prime(f, 1), mx),
 		Vars:      []string{"x"},
-		domain:    map[string]expr.Range{"x": {Lo: -1, Hi: 1}},
-		tol:       1e-6,
-		solution:  expr.MustParse(df, "x"),
+		Domain:    map[string]expr.Range{"x": {Lo: -1, Hi: 1}},
+		Tol:       1e-6,
+		Answer:    df,
 	}
 }
 
@@ -126,9 +127,9 @@ func (d definite) challenge() *Challenge {
 		Statement: [][]string{{formula(
 			"<msubsup><mo>∫</mo><mrow>", ml(d.lo), "</mrow><mrow>", ml(d.hi), "</mrow></msubsup>",
 			ml(d.integrand, "x"), mdx)}},
-		Hint:     "(e^2 + 3)/5",
-		symbol:   "<mi>I</mi>",
-		tol:      1e-4,
-		solution: expr.MustParse(d.value),
+		Hint:   "(e^2 + 3)/5",
+		Symbol: "<mi>I</mi>",
+		Tol:    1e-4,
+		Answer: d.value,
 	}
 }

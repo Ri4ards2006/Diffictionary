@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"math/rand/v2"
 
-	"calator/internal/expr"
+	"github.com/Ri4ards2006/diffictionary/internal/expr"
 )
 
 type pdeKind int
@@ -124,11 +124,11 @@ func (p pde) build(name, second string, domain map[string]expr.Range, statement 
 		Ask:       ask,
 		Statement: statement,
 		Hint:      hint,
-		symbol:    at(mu, mx, "<mi>"+second+"</mi>"),
+		Symbol:    at(mu, mx, "<mi>"+second+"</mi>"),
 		Vars:      []string{"x", second},
-		domain:    domain,
-		tol:       1e-6,
-		solution:  expr.MustParse(solution, "x", second),
+		Domain:    domain,
+		Tol:       1e-6,
+		Answer:    solution,
 	}
 }
 

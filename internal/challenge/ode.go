@@ -5,7 +5,7 @@ import (
 	"math/rand/v2"
 	"strings"
 
-	"calator/internal/expr"
+	"github.com/Ri4ards2006/diffictionary/internal/expr"
 )
 
 // mode is one fundamental solution of a linear ODE with constant coefficients:
@@ -151,10 +151,10 @@ func (o ode) challenge() *Challenge {
 		Ask:       "Löse das Anfangswertproblem.",
 		Statement: [][]string{{`<span class="eq">` + strings.Join(lhs, " ") + "</span>"}, conditions},
 		Hint:      "2e^(-3x) + x e^x - cos(2x)",
-		symbol:    at(my, mx),
+		Symbol:    at(my, mx),
 		Vars:      []string{"x"},
-		domain:    map[string]expr.Range{"x": {Lo: -1, Hi: 1}},
-		tol:       1e-6,
-		solution:  expr.MustParse(o.solution(), "x"),
+		Domain:    map[string]expr.Range{"x": {Lo: -1, Hi: 1}},
+		Tol:       1e-6,
+		Answer:    o.solution(),
 	}
 }

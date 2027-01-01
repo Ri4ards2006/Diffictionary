@@ -8,6 +8,7 @@ import (
 	"embed"
 	"fmt"
 	"io"
+	"math/bits"
 	"slices"
 	"sort"
 	"strconv"
@@ -34,6 +35,10 @@ type Entry struct {
 type table struct {
 	raw   string
 	lines []uint32
+
+	// For Suggest: which letters a single word has and how many; 0 runes for phrases.
+	letters []uint64
+	runes   []uint8
 }
 
 type Lexicon struct{ tables map[string]table }
@@ -67,9 +72,23 @@ func loadTable(file string) (table, error) {
 	t := table{raw: b.String()}
 	for pos := 0; pos < len(t.raw); {
 		t.lines = append(t.lines, uint32(pos))
+		letters, runes := uint64(0), 0
+		if key := t.key(len(t.lines) - 1); !strings.Contains(key, " ") {
+			letters, runes = letterSet(key), min(utf8.RuneCountInString(key), 255)
+		}
+		t.letters, t.runes = append(t.letters, letters), append(t.runes, uint8(runes))
 		pos += strings.IndexByte(t.raw[pos:], '\n') + 1
 	}
 	return t, nil
+}
+
+// letterSet has one bit per letter; the few that share a bit only cost precision.
+func letterSet(word string) uint64 {
+	var set uint64
+	for _, r := range word {
+		set |= 1 << (r % 64)
+	}
+	return set
 }
 
 func (t table) key(i int) string {
@@ -160,11 +179,17 @@ func (l *Lexicon) Suggest(from, text string) []string {
 	}
 	var hits []hit
 	t := l.tables[from]
-	for i := range t.lines {
-		key := t.key(i)
-		if n := utf8.RuneCountInString(key) - len(word); n > limit || n < -limit || strings.Contains(key, " ") {
+	letters := letterSet(string(word))
+	for i, set := range t.letters {
+		// One edit replaces at most one letter by another, so it flips at most two bits.
+		// That rules out nearly every word without looking at it.
+		if bits.OnesCount64(set^letters) > 2*limit {
 			continue
 		}
+		if n := int(t.runes[i]); n == 0 || n > len(word)+limit || n < len(word)-limit {
+			continue
+		}
+		key := t.key(i)
 		if d := distance(word, []rune(key)); d > 0 && d <= limit {
 			hits = append(hits, hit{key, d, t.entry(i).Banality})
 		}

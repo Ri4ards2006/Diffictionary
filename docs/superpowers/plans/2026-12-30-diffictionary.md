@@ -1,4 +1,4 @@
-# Calator Implementation Plan
+# Diffictionary Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -8,11 +8,11 @@
 
 **Tech Stack:** Go (nur Standardbibliothek), HTML/CSS/JS ohne Build-Schritt, MathML, Python nur für den einmaligen Lexikon-Build.
 
-**Spec:** `docs/superpowers/specs/2026-12-30-calator-design.md`
+**Spec:** `docs/superpowers/specs/2026-12-30-diffictionary-design.md`
 
 ## Global Constraints
 
-- Modul `calator`, `go 1.25`, keine externen Go-Dependencies.
+- Modul `diffictionary`, `go 1.25`, keine externen Go-Dependencies.
 - UI-Texte deutsch, Code und Kommentare englisch.
 - Fee 20 €, Roulette-Verlust 40 €, 37 Felder (0–36), Null verliert.
 - Tier-Grenzen: 25 / 38 / 50 / 65 / 80.
@@ -53,7 +53,7 @@
 - [x] Tests: 18 rot / 18 schwarz / 1 grün, EV 20,54 €, Ledger überlebt Neustart, Zahlen vor dem Scheitern verboten, 50 parallele `Pay` → einmal 20 €, fremder Spieler sieht die Runde nicht.
 - [x] Implementieren, `go test -race` grün, Commit.
 
-### Task 5: HTTP und PWA (`internal/httpapi`, `web`, `cmd/calator`)
+### Task 5: HTTP und PWA (`internal/httpapi`, `web`, `cmd/diffictionary`)
 
 - [x] Tests: kompletter Ablauf über `httptest`, Übersetzung steht vor Abschluss in keinem Body, Cross-Origin-POST abgelehnt, Body-Limit.
 - [x] UI bauen, im Browser am Desktop und als Handy durchspielen, Commit.

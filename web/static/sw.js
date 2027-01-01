@@ -1,5 +1,5 @@
 // Network first, so updates show up at once; the cache only covers being offline.
-const CACHE = "calator";
+const CACHE = "diffictionary";
 const SHELL = ["./", "style.css", "app.js", "icon.svg", "fonts/stix-two-math.woff2", "fonts/stix-two-text-400.woff2", "fonts/stix-two-text-600.woff2"];
 
 self.addEventListener("install", (e) => {

@@ -1,6 +1,6 @@
 {
-  "name": "Calator",
-  "short_name": "Calator",
+  "name": "Diffictionary",
+  "short_name": "Diffictionary",
   "description": "Der Übersetzer, der dich vorher rechnen lässt.",
   "lang": "de",
   "start_url": "./",

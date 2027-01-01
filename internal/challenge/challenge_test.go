@@ -1,12 +1,15 @@
 package challenge
 
 import (
+	"encoding/json"
+	"errors"
 	"math"
 	"math/rand/v2"
+	"reflect"
 	"strings"
 	"testing"
 
-	"calator/internal/expr"
+	"github.com/Ri4ards2006/diffictionary/internal/expr"
 )
 
 const seeds = 300
@@ -32,7 +35,7 @@ func TestDerivativeAgainstCentralDifference(t *testing.T) {
 	const h = 1e-5
 	for seed := range seeds {
 		p := productRule(rngFor(seed))
-		f, df := expr.MustParse(p.f(), "x"), p.challenge().solution
+		f, df := expr.MustParse(p.f(), "x"), p.challenge().solution()
 		for _, x := range []float64{-0.8, 0.1, 0.9} {
 			num := (f.Eval(env(x+h)) - f.Eval(env(x-h))) / (2 * h)
 			if got := df.Eval(env(x)); !near(got, num, 1e-5) {
@@ -60,7 +63,7 @@ func TestIntegralAgainstSimpson(t *testing.T) {
 			}
 			s += w * f.Eval(env(lo+float64(i)*h))
 		}
-		if got := d.challenge().solution.Eval(nil); !near(got, s*h/3, 1e-7) {
+		if got := d.challenge().solution().Eval(nil); !near(got, s*h/3, 1e-7) {
 			t.Fatalf("%+v = %v, Simpson says %v", d, got, s*h/3)
 		}
 	}
@@ -103,7 +106,7 @@ func TestODEAgainstRungeKutta(t *testing.T) {
 					y[i] += h / 6 * (k1[i] + 2*k2[i] + 2*k3[i] + k4[i])
 				}
 			}
-			if got := o.challenge().solution.Eval(env(1)); !near(got, y[0], 1e-6) {
+			if got := o.challenge().solution().Eval(env(1)); !near(got, y[0], 1e-6) {
 				t.Fatalf("%+v: y(1) = %v, RK4 says %v", o, got, y[0])
 			}
 		}
@@ -115,7 +118,7 @@ func TestPDEResidualAndBoundary(t *testing.T) {
 	for seed := range seeds {
 		for _, kind := range []pdeKind{heat, wave, laplace} {
 			p := randomPDE(kind, rngFor(seed))
-			sol := p.challenge().solution
+			sol := p.challenge().solution()
 			s := "t"
 			if kind == laplace {
 				s = "y"
@@ -151,7 +154,7 @@ func TestQuadraticAndAddition(t *testing.T) {
 	for seed := range seeds {
 		c := quadratic(rngFor(seed))
 		r := distinct(rngFor(seed), 2, -9, 9)
-		if got := c.solution.Eval(nil); got != float64(max(r[0], r[1])) {
+		if got := c.solution().Eval(nil); got != float64(max(r[0], r[1])) {
 			t.Fatalf("roots %v, solution %v", r, got)
 		}
 		shown := expr.MustParse(withRoots(r[0], r[1]), "x")
@@ -211,8 +214,13 @@ func TestEveryTierAcceptsItsOwnSolution(t *testing.T) {
 		for tier := Addition; tier <= Brutal; tier++ {
 			c := Generate(tier, "", rngFor(seed))
 			names[c.Name]++
-			if !expr.Equal(c.solution, c.solution, c.domain, c.tol, rngFor(seed)) {
+			if !expr.Equal(c.solution(), c.solution(), c.Domain, c.Tol, rngFor(seed)) {
 				t.Fatalf("%s rejects its own solution", c.Name)
+			}
+			raw, err := json.Marshal(c)
+			var stored Challenge
+			if err = errors.Join(err, json.Unmarshal(raw, &stored)); err != nil || !reflect.DeepEqual(*c, stored) {
+				t.Fatalf("%s does not survive storage: %v\n%+v\n%+v", c.Name, err, *c, stored)
 			}
 			if c.Tier != tier || c.Ask == "" || c.Hint == "" || len(c.Statement) == 0 || c.Solution() == "" {
 				t.Fatalf("incomplete challenge %+v", c)

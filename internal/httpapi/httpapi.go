@@ -2,6 +2,7 @@
 package httpapi
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
@@ -12,12 +13,12 @@ import (
 	"log"
 	"net/http"
 
-	"calator/internal/casino"
-	"calator/internal/game"
+	"github.com/Ri4ards2006/diffictionary/internal/casino"
+	"github.com/Ri4ards2006/diffictionary/internal/game"
 )
 
 const (
-	cookieName = "calator"
+	cookieName = "diffictionary"
 	maxBody    = 4 << 10
 	csp        = "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; " +
 		"connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
@@ -25,31 +26,48 @@ const (
 
 type server struct{ game *game.Game }
 
-// New returns the complete handler: /api/… plus the static files.
+// New returns the complete handler: the API, the static files and a health check.
 func New(g *game.Game, static fs.FS) (http.Handler, error) {
+	files, err := staticHandler(static)
+	if err != nil {
+		return nil, err
+	}
+	mux := http.NewServeMux()
+	api := API(g)
+	mux.Handle("GET /api/", api)
+	mux.Handle("POST /api/", api)
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
+		if err := g.Ready(r.Context()); err != nil {
+			log.Printf("healthz: %v", err)
+			http.Error(w, "store unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		io.WriteString(w, "ok\n")
+	})
+	mux.Handle("GET /", files)
+	return http.NewCrossOriginProtection().Handler(secure(mux)), nil
+}
+
+// API returns only the routes below /api/. The browser build calls them directly.
+func API(g *game.Game) http.Handler {
 	s := server{g}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/me", s.me)
 	mux.HandleFunc("POST /api/rounds", s.start)
 	mux.HandleFunc("POST /api/rounds/{id}/preview", s.preview)
-	mux.HandleFunc("POST /api/rounds/{id}/answer", s.action(func(p, id string, in input) (game.Round, error) {
-		return g.Answer(p, id, in.Answer)
+	mux.HandleFunc("POST /api/rounds/{id}/answer", s.action(func(ctx context.Context, p, id string, in input) (game.Round, error) {
+		return g.Answer(ctx, p, id, in.Answer)
 	}))
-	mux.HandleFunc("POST /api/rounds/{id}/give-up", s.action(func(p, id string, _ input) (game.Round, error) {
-		return g.GiveUp(p, id)
+	mux.HandleFunc("POST /api/rounds/{id}/give-up", s.action(func(ctx context.Context, p, id string, _ input) (game.Round, error) {
+		return g.GiveUp(ctx, p, id)
 	}))
-	mux.HandleFunc("POST /api/rounds/{id}/pay", s.action(func(p, id string, _ input) (game.Round, error) {
-		return g.Pay(p, id)
+	mux.HandleFunc("POST /api/rounds/{id}/pay", s.action(func(ctx context.Context, p, id string, _ input) (game.Round, error) {
+		return g.Pay(ctx, p, id)
 	}))
-	mux.HandleFunc("POST /api/rounds/{id}/roulette", s.action(func(p, id string, in input) (game.Round, error) {
-		return g.Roulette(p, id, in.Color)
+	mux.HandleFunc("POST /api/rounds/{id}/roulette", s.action(func(ctx context.Context, p, id string, in input) (game.Round, error) {
+		return g.Roulette(ctx, p, id, in.Color)
 	}))
-	files, err := staticHandler(static)
-	if err != nil {
-		return nil, err
-	}
-	mux.Handle("GET /", files)
-	return http.NewCrossOriginProtection().Handler(secure(mux)), nil
+	return mux
 }
 
 func secure(next http.Handler) http.Handler {
@@ -111,7 +129,7 @@ func player(w http.ResponseWriter, r *http.Request) string {
 	}
 	id := rand.Text()
 	http.SetCookie(w, &http.Cookie{
-		Name: cookieName, Value: id, Path: "/", MaxAge: 400 * 24 * 3600, HttpOnly: true,
+		Name: cookieName, Value: id, Path: "/", MaxAge: int(game.DebtTTL.Seconds()), HttpOnly: true,
 		SameSite: http.SameSiteLaxMode,
 		Secure:   r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https",
 	})
@@ -119,16 +137,12 @@ func player(w http.ResponseWriter, r *http.Request) string {
 }
 
 func (s server) me(w http.ResponseWriter, r *http.Request) {
-	p := player(w, r)
-	out := struct {
+	debt, round, err := s.game.Current(r.Context(), player(w, r))
+	respond(w, struct {
 		Debt      int         `json:"debt"`
 		Sentences bool        `json:"sentences"`
 		Round     *game.Round `json:"round,omitempty"`
-	}{Debt: s.game.Debt(p), Sentences: s.game.Sentences()}
-	if round, ok := s.game.Current(p); ok {
-		out.Round = &round
-	}
-	write(w, http.StatusOK, out)
+	}{debt, s.game.Sentences(), round}, err)
 }
 
 func (s server) start(w http.ResponseWriter, r *http.Request) {
@@ -147,18 +161,18 @@ func (s server) preview(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
-	math, err := s.game.Preview(player(w, r), r.PathValue("id"), in.Answer)
+	math, err := s.game.Preview(r.Context(), player(w, r), r.PathValue("id"), in.Answer)
 	respond(w, map[string]string{"math": math}, err)
 }
 
-func (s server) action(f func(player, id string, in input) (game.Round, error)) http.HandlerFunc {
+func (s server) action(f func(ctx context.Context, player, id string, in input) (game.Round, error)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		in, err := read(w, r)
 		if err != nil {
 			fail(w, err)
 			return
 		}
-		round, err := f(player(w, r), r.PathValue("id"), in)
+		round, err := f(r.Context(), player(w, r), r.PathValue("id"), in)
 		respond(w, round, err)
 	}
 }

@@ -10,10 +10,11 @@ import (
 	"strings"
 	"testing"
 
-	"calator/internal/casino"
-	"calator/internal/game"
-	"calator/internal/lexicon"
-	"calator/web"
+	"github.com/Ri4ards2006/diffictionary/internal/casino"
+	"github.com/Ri4ards2006/diffictionary/internal/game"
+	"github.com/Ri4ards2006/diffictionary/internal/lexicon"
+	"github.com/Ri4ards2006/diffictionary/internal/store"
+	"github.com/Ri4ards2006/diffictionary/web"
 )
 
 type client struct {
@@ -28,8 +29,9 @@ func newClient(t *testing.T) client {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ledger, _ := casino.OpenLedger("")
-	h, err := New(game.New(lex, nil, ledger), web.Static)
+	s := store.NewMemory()
+	t.Cleanup(func() { s.Close() })
+	h, err := New(game.New(lex, nil, s), web.Static)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -153,5 +155,12 @@ func TestStaticFiles(t *testing.T) {
 		if again, err := c.http.Do(req); err != nil || again.StatusCode != http.StatusNotModified {
 			t.Errorf("%s is not revalidated: %v", path, again.StatusCode)
 		}
+	}
+}
+
+func TestHealth(t *testing.T) {
+	c := newClient(t)
+	if status, body, _ := c.call("GET", "/healthz", nil); status != http.StatusOK || body != "ok\n" {
+		t.Errorf("%d %q", status, body)
 	}
 }

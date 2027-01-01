@@ -1,4 +1,4 @@
-# Calator
+# Diffictionary
 
 Ein Übersetzer Englisch ↔ Deutsch, der dich vorher rechnen lässt.
 **Je banaler das Wort, desto härter die Aufgabe:** „epistemology“ kostet eine Addition,
@@ -23,21 +23,21 @@ Es ist alles Spielgeld. Die Schulden stehen nur auf dem Deckel oben rechts.
 ## Starten
 
 ```sh
-go run ./cmd/calator        # http://localhost:8080
+go run ./cmd/diffictionary        # http://localhost:8080
 ```
 
 | Einstellung | Bedeutung |
 |---|---|
 | `-addr` oder `PORT` | Adresse, Standard `:8080` |
-| `-ledger` oder `CALATOR_LEDGER` | Datei für die Schulden, `-ledger ""` hält sie nur im Speicher |
+| `-store` oder `DIFFICTIONARY_STORE` | Wo Runden und Schulden liegen: eine Datei (Standard `diffictionary.db`), `redis://host:6379/0` für mehrere Instanzen oder `memory` |
 | `DEEPL_API_KEY` | optional: übersetzt auch ganze Sätze und unbekannte Wörter |
 
-**Auf dem Handy:** Der Server braucht eine HTTPS-Adresse, dann lässt sich Calator im
+**Auf dem Handy:** Der Server braucht eine HTTPS-Adresse, dann lässt sich Diffictionary im
 Browser über „Zum Startbildschirm“ installieren. Mit Docker:
 
 ```sh
-docker build -t calator .
-docker run -p 8080:8080 -v calator:/data calator
+docker build -t diffictionary .
+docker run -p 8080:8080 -v diffictionary:/data diffictionary
 ```
 
 ## Eingabe
@@ -49,13 +49,14 @@ wie die Eingabe gelesen wird.
 ## Aufbau
 
 ```
-cmd/calator/         Server starten
+cmd/diffictionary/         Server starten
 internal/expr/       Parser, Auswertung, Vergleich, MathML
 internal/challenge/  Aufgaben je Schwierigkeit
 internal/lexicon/    Wörterbuch mit Banalitätswert (eingebettet)
 internal/translate/  DeepL
-internal/casino/     Roulette und Schulden
+internal/casino/     Roulette
 internal/game/       Ablauf einer Runde
+internal/store/      Runden und Schulden: Datei, Redis oder Speicher
 internal/httpapi/    JSON-API und statische Dateien
 web/static/          Oberfläche (PWA, ohne Build-Schritt)
 tools/build_data.py  erzeugt das Wörterbuch neu
@@ -73,6 +74,6 @@ go test ./...
 
 Das eingebettete Wörterbuch enthält Daten aus Ding (GPL-2.0-or-later), wordfreq
 (CC BY-SA 4.0) und WordNet; Details in
-[`internal/lexicon/data/SOURCES.md`](internal/lexicon/data/SOURCES.md). Wer Calator
+[`internal/lexicon/data/SOURCES.md`](internal/lexicon/data/SOURCES.md). Wer Diffictionary
 weitergibt, muss das unter GPLv3-kompatiblen Bedingungen tun. Die STIX-Schriften stehen
 unter der OFL ([`web/static/fonts/OFL.txt`](web/static/fonts/OFL.txt)).

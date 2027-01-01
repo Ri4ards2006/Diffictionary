@@ -5,7 +5,7 @@ import (
 	"math/rand/v2"
 	"strings"
 
-	"calator/internal/expr"
+	"github.com/Ri4ards2006/diffictionary/internal/expr"
 )
 
 const (

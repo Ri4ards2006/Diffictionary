@@ -9,7 +9,7 @@ import (
 	"math/rand/v2"
 	"strings"
 
-	"calator/internal/expr"
+	"github.com/Ri4ards2006/diffictionary/internal/expr"
 )
 
 type Tier int
@@ -40,6 +40,8 @@ func TierFor(banality int) Tier {
 	return Addition
 }
 
+// Challenge can be stored as JSON between requests. It contains the answer, so it
+// must never be sent to the player.
 type Challenge struct {
 	Tier      Tier
 	Name      string     // e.g. "Wärmeleitungsgleichung"
@@ -49,10 +51,10 @@ type Challenge struct {
 
 	Vars []string // variables the answer may use
 
-	symbol   string // MathML for the left side of the answer, e.g. u(x,t)
-	domain   map[string]expr.Range
-	tol      float64
-	solution expr.Expr
+	Symbol string                // MathML for the left side of the answer, e.g. u(x,t)
+	Domain map[string]expr.Range // where the answer is compared
+	Tol    float64
+	Answer string
 }
 
 // Generate builds a random problem. The word only matters for Brutal, where fire
@@ -112,7 +114,7 @@ func (c *Challenge) Check(input string, rng *rand.Rand) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	return expr.Equal(e, c.solution, c.domain, c.tol, rng), nil
+	return expr.Equal(e, c.solution(), c.Domain, c.Tol, rng), nil
 }
 
 // Preview typesets input the way Check will read it.
@@ -125,8 +127,10 @@ func (c *Challenge) Preview(input string) (string, error) {
 }
 
 // Solution typesets the correct answer.
-func (c *Challenge) Solution() string { return c.answer(c.solution) }
+func (c *Challenge) Solution() string { return c.answer(c.solution()) }
+
+func (c *Challenge) solution() expr.Expr { return expr.MustParse(c.Answer, c.Vars...) }
 
 func (c *Challenge) answer(e expr.Expr) string {
-	return breakable(c.symbol, expr.Terms(e))
+	return breakable(c.Symbol, expr.Terms(e))
 }

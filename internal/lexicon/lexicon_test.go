@@ -1,8 +1,11 @@
 package lexicon
 
 import (
+	"math/rand/v2"
 	"slices"
+	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 var lex = func() *Lexicon {
@@ -94,6 +97,51 @@ func TestSuggest(t *testing.T) {
 	}
 	if got := lex.Suggest("en", "xq"); got != nil {
 		t.Errorf("too short, but got %v", got)
+	}
+}
+
+// The letter filter may only skip words that are too far away.
+func TestSuggestMissesNothing(t *testing.T) {
+	rng := rand.New(rand.NewPCG(1, 2))
+	for _, from := range []string{"en", "de"} {
+		tab := lex.tables[from]
+		for range 60 {
+			word := []rune(tab.key(rng.IntN(len(tab.lines))))
+			for range 1 + rng.IntN(2) { // one or two random typos
+				i, other := rng.IntN(len(word)), []rune("aeinrstäüß-")[rng.IntN(11)]
+				switch rng.IntN(3) {
+				case 0:
+					word[i] = other
+				case 1:
+					word = slices.Insert(word, i, other)
+				default:
+					word = append(slices.Delete(word, i, i+1), 'e')
+				}
+			}
+			typo := normalize(string(word))
+			n := utf8.RuneCountInString(typo)
+			if n < 3 || n > 40 || strings.Contains(typo, " ") {
+				continue
+			}
+			limit := 1
+			if n >= 7 {
+				limit = 2
+			}
+			best := limit + 1 // distance of the closest word, by looking at all of them
+			for i := range tab.lines {
+				key := tab.key(i)
+				if d := utf8.RuneCountInString(key) - n; d > limit || d < -limit || strings.Contains(key, " ") {
+					continue
+				}
+				if d := distance([]rune(typo), []rune(key)); d > 0 {
+					best = min(best, d)
+				}
+			}
+			got := lex.Suggest(from, typo)
+			if best > limit && got != nil || best <= limit && (len(got) == 0 || distance([]rune(typo), []rune(got[0])) != best) {
+				t.Errorf("%s %q: got %v, closest distance is %d", from, typo, got, best)
+			}
+		}
 	}
 }
 

@@ -1,4 +1,4 @@
-# Calator – Design
+# Diffictionary – Design
 
 **Status:** im Chat freigegeben am 30.12.2026.
 
