@@ -127,11 +127,11 @@ label { font-weight: 600; }
 #mark path { stroke-dasharray: 1; animation: draw .45s ease-out both; }
 @keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 
-#toll { display: grid; gap: 14px; margin-top: 6px; }
-.offers { display: flex; flex-wrap: wrap; gap: 20px 44px; }
-.offers > div { display: grid; gap: 6px; align-content: start; justify-items: start; }
+#toll { display: grid; gap: 14px; justify-items: start; }
+#toll .row button { min-height: 56px; min-width: 128px; font-size: 1.25rem; }
+#verdict { scroll-margin-top: 16px; }
 
-#wheel svg { width: min(260px, 100%); display: block; }
+#wheel svg { width: min(250px, 100%); display: block; }
 #pockets { transition: transform 4s cubic-bezier(.12, .7, .1, 1); }
 #pockets text { fill: #fff; font-size: 10px; font-weight: 600; text-anchor: middle; }
 #pockets .red { fill: #c3241d; }

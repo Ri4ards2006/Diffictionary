@@ -6,8 +6,8 @@ Ein Übersetzer Englisch ↔ Deutsch, der dich vorher rechnen lässt.
 
 1. Wort eingeben.
 2. Matheaufgabe lösen. Du hast einen Versuch.
-3. Richtig: Übersetzung. Falsch oder aufgegeben: 20 € zahlen oder Roulette spielen
-   (Treffer gratis, daneben 40 €).
+3. Richtig: Übersetzung. Falsch oder aufgegeben: Roulette (Treffer gratis, daneben 40 €)
+   oder ohne Risiko 20 € zahlen.
 
 Es ist alles Spielgeld. Die Schulden stehen nur auf dem Deckel oben rechts.
 

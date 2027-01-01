@@ -119,7 +119,7 @@ function show(r) {
   $("verdict").hidden = open;
   $("toll").hidden = r.state !== "failed";
   $("toll-error").hidden = true;
-  $("wheel").hidden = !r.spin;
+  $("wheel").hidden = r.state !== "failed" && !r.spin; // on the table as soon as it is the way out
   $("result").hidden = r.state !== "done";
   if (!open) showVerdict(r);
   if (r.state === "done") showResult(r);
@@ -196,7 +196,8 @@ const tollError = (err) => { $("toll-error").textContent = err.error; $("toll-er
 function settle(r) {
   show(r);
   (r.state === "done" ? $("translation") : $("verdict-text")).focus({ preventScroll: true });
-  (r.state === "done" ? $("result") : $("toll")).scrollIntoView({ block: "nearest", behavior: reducedMotion.matches ? "auto" : "smooth" });
+  const [target, block] = r.state === "done" ? [$("result"), "nearest"] : [$("verdict"), "start"];
+  target.scrollIntoView({ block, behavior: reducedMotion.matches ? "auto" : "smooth" });
 }
 
 $("answer-form").onsubmit = (e) => {
@@ -213,7 +214,6 @@ for (const b of document.querySelectorAll("[data-bet]")) {
   b.onclick = () => act(b, async () => {
     const r = await api(`rounds/${round.id}/roulette`, { color: b.dataset.bet });
     $("toll").hidden = true;
-    $("wheel").hidden = false;
     $("wheel").scrollIntoView({ block: "center", behavior: "smooth" });
     await spinTo(r.spin.number);
     settle(r);

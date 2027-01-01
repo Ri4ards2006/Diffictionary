@@ -66,6 +66,9 @@ Live-Vorschau zeigt vor dem Abgeben, wie die Eingabe gelesen wird.
 - *Roulette:* Rot oder Schwarz. Treffer: gratis. Daneben oder Null: 40 € Schulden.
   Die Übersetzung gibt es in beiden Fällen. Erwartungswert 40 · 19/37 = 20,54 €.
 
+Roulette ist der Hauptweg: Das Rad steht sofort auf dem Tisch, Zahlen ist die Nebenoption.
+Blackjack ist als zweites Spiel vorgemerkt, aber nicht Teil dieser Version.
+
 **Unbekanntes Wort:** keine Aufgabe, keine Kosten, stattdessen "Meintest du …?".
 Sonst wäre "fier" ein seltenes Wort und damit ein billiges "fire".
 

@@ -74,23 +74,18 @@
         <div id="solution"></div>
       </div>
 
-      <div id="toll" hidden>
-        <p>Die Übersetzung gibt es jetzt nur noch so:</p>
-        <div class="offers">
-          <div>
-            <button class="primary" id="pay">20 € zahlen</button>
-            <p class="note">Kommt auf den Deckel.</p>
-          </div>
-          <div>
-            <div class="row"><button class="red" data-bet="red">Rot</button><button class="black" data-bet="black">Schwarz</button></div>
-            <p class="note">Roulette: Treffer gratis, daneben 40 €.</p>
-          </div>
-        </div>
-        <p id="toll-error" class="note" role="alert" hidden></p>
-      </div>
-
       <div id="wheel" hidden>
         <svg viewBox="-110 -110 220 220" role="img" aria-label="Rouletterad"><g id="pockets"></g><path class="pointer" d="M0-92 l7-16 h-14z"/></svg>
+      </div>
+
+      <div id="toll" hidden>
+        <p><b>Rot oder Schwarz?</b> Treffer: gratis. Daneben: 40 €.</p>
+        <div class="row">
+          <button class="red" data-bet="red">Rot</button>
+          <button class="black" data-bet="black">Schwarz</button>
+        </div>
+        <button id="pay">Kein Risiko, 20 € zahlen</button>
+        <p id="toll-error" class="note" role="alert" hidden></p>
       </div>
 
       <div id="result" hidden>
