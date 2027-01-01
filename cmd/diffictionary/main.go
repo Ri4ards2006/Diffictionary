@@ -21,6 +21,10 @@ import (
 	"github.com/Ri4ards2006/diffictionary/web"
 )
 
+// Together with the 5 seconds for open requests this stays below the 10 seconds
+// after which Docker kills a container.
+const drainTime = 3 * time.Second
+
 func main() {
 	addr := flag.String("addr", ":"+cmp.Or(os.Getenv("PORT"), "8080"), "listen address")
 	storeAddr := flag.String("store", cmp.Or(os.Getenv("DIFFICTIONARY_STORE"), "diffictionary.db"),
@@ -36,9 +40,7 @@ func run(addr, storeAddr, deeplKey string) error {
 	if err != nil {
 		return err
 	}
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
-	rounds, err := store.Open(ctx, storeAddr)
+	rounds, err := store.Open(context.Background(), storeAddr)
 	if err != nil {
 		return err
 	}
@@ -51,15 +53,21 @@ func run(addr, storeAddr, deeplKey string) error {
 	if err != nil {
 		return err
 	}
+	drainer := &httpapi.Drainer{Handler: handler}
 	srv := &http.Server{
-		Addr: addr, Handler: handler,
+		Addr: addr, Handler: drainer,
 		ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second,
 		WriteTimeout: 30 * time.Second, IdleTimeout: 2 * time.Minute,
 	}
 
+	signals := make(chan os.Signal, 1)
+	signal.Notify(signals, os.Interrupt, syscall.SIGTERM)
 	done := make(chan error, 1)
 	go func() {
-		<-ctx.Done()
+		if <-signals == syscall.SIGTERM { // from Docker or Kubernetes, not from a keyboard
+			drainer.Leave()
+			time.Sleep(drainTime)
+		}
 		grace, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		done <- srv.Shutdown(grace)

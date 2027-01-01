@@ -125,7 +125,7 @@ DOMAIN=example.com docker compose up --build -d         # with automatic HTTPS
 | Setup | For |
 | :--- | :--- |
 | One binary with a file | one machine; survives restarts |
-| Several instances with Redis | more players than one machine can take |
+| Several instances with Redis | more players than one machine can take, and updates without downtime |
 | WebAssembly on a static host | no server at all; every player brings their own CPU |
 
 **Measured** with `go run ./tools/load`, 200 players at once, server and load test sharing 4 cores:
@@ -136,7 +136,9 @@ DOMAIN=example.com docker compose up --build -d         # with automatic HTTPS
 | file | 14,400 | 30 ms |
 | Redis | 13,600 | 32 ms |
 
-The load test also keeps its own books and stops if the server gets a single debt wrong.
+The load test also keeps its own books and stops at the first failed request or wrong debt.
+
+**Updates without downtime:** on `SIGTERM` an instance keeps answering for three seconds while the proxy moves on. Restarting three instances one after the other, with 200 players at full speed, lost no request.
 
 ## Tests
 
@@ -148,6 +150,7 @@ go test -race ./...
 | :--- | :--- |
 | Every solution really solves its problem | 300 random problems per type, verified with finite differences, Simpson and Runge-Kutta |
 | Double clicks and parallel instances book once | 50 payments at once, and 20 spread over two instances |
+| Stopping an instance loses no request | CI stops a real container behind Caddy while the load test runs |
 | All stores behave the same | one test suite against memory, file and a real Redis |
 | The translation never leaks early | every API response of a round is searched for it |
 | The typo search misses nothing | compared with a full scan of the dictionary |

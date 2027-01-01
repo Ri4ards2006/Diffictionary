@@ -24,7 +24,7 @@ DGL. Die Aufgaben sind Mittel zum Zweck: Sie sind die Maut vor der Übersetzung.
 ## Nicht-Ziele
 
 - Echtes Geld. Schulden sind Spielgeld (Glücksspielrecht, Store-Regeln).
-- Accounts, Bestenlisten, Offline-Übersetzung, Browser-Extension.
+- Accounts, Bestenlisten, Browser-Extension.
 
 **Gescheitert wäre es, wenn** die App eine richtige Lösung ablehnt, die Übersetzung
 vor dem Lösen im Netzwerk-Tab steht oder man für ein unbekanntes Wort bezahlt.
@@ -71,6 +71,19 @@ Blackjack ist als zweites Spiel vorgemerkt, aber nicht Teil dieser Version.
 
 **Unbekanntes Wort:** keine Aufgabe, keine Kosten, stattdessen "Meintest du …?".
 Sonst wäre "fier" ein seltenes Wort und damit ein billiges "fire".
+
+## Skalierung (ergänzt am 01.01.2027)
+
+Instanzen halten keinen Spielerzustand. Pro Spieler gibt es einen Datensatz (Schulden und
+laufende Runde zusammen, unter 4 KB), der nur als Ganzes und atomar geändert wird.
+
+| Entscheidung | Warum | Verworfen |
+|---|---|---|
+| Ein Datensatz statt getrennter Tabellen | Bezahlen ist ein Schreibvorgang, Doppelklicks buchen einmal | Runde und Schulden getrennt: braucht Transaktionen über zwei Schlüssel |
+| Redis mit `WATCH` | Kein Lock, das eine abgestürzte Instanz hinterlassen kann | Verteilte Locks, Sticky Sessions |
+| bbolt-Datei für eine Instanz | Kein zweiter Dienst nötig, Runden überleben Neustarts | JSON-Datei: schreibt jedes Mal alles neu |
+| Ohne Schulden 24 h, sonst 400 Tage | Besucher, die nur schauen, füllen den Speicher nicht | |
+| Browser-Version als WebAssembly | Gleicher Go-Code ohne Server auf GitHub Pages | Zweite Implementierung in JavaScript |
 
 ## Dem Umsetzer überlassen
 

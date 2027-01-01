@@ -164,3 +164,29 @@ func TestHealth(t *testing.T) {
 		t.Errorf("%d %q", status, body)
 	}
 }
+
+func TestDrain(t *testing.T) {
+	d := &Drainer{Handler: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { io.WriteString(w, "ok") })}
+	srv := httptest.NewServer(d)
+	defer srv.Close()
+	get := func(path string) *http.Response {
+		t.Helper()
+		res, err := http.Get(srv.URL + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		io.Copy(io.Discard, res.Body)
+		res.Body.Close()
+		return res
+	}
+	if res := get("/healthz"); res.StatusCode != http.StatusOK || res.Close {
+		t.Errorf("before: %d, close %v", res.StatusCode, res.Close)
+	}
+	d.Leave()
+	if res := get("/healthz"); res.StatusCode != http.StatusServiceUnavailable {
+		t.Errorf("healthz while leaving: %d", res.StatusCode)
+	}
+	if res := get("/api/me"); res.StatusCode != http.StatusOK || !res.Close {
+		t.Errorf("players must still be served, on connections that end: %d, close %v", res.StatusCode, res.Close)
+	}
+}
